@@ -154,6 +154,11 @@ class SoundbarLocalEntity(CoordinatorEntity, MediaPlayerEntity):
     def sound_mode(self):
         return self.coordinator.data.get("sound_mode")
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the input codec from the latest status poll."""
+        return {"codec": self.coordinator.data.get("codec")}
+
     # ---------- coordinator update ----------
     @callback
     def _handle_coordinator_update(self) -> None:
