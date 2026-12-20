@@ -54,6 +54,16 @@ The entity is exposed as `media_player.soundbar_<ipaddr>` and works with dashboa
 4. Go to **Settings → Devices & Services → + Add Integration**, search for  
 **“Samsung Soundbar Local”**, enter the soundbar’s IP address and confirm.
 
+## Limiting the maximum volume
+
+Many soundbars are already loud at a low volume (for example 15 out of 100), which
+leaves most of the Home Assistant volume slider unusable. Go to
+**Settings → Devices & Services → Samsung Soundbar Local → Configure** and set
+**Maximum volume**. That soundbar volume is shown as 100 % on the slider, and the
+slider and volume up button will not go above it. For example, with a maximum of
+20, setting the slider to 50 % sets the soundbar to 10. The physical remote is not
+limited; if the soundbar is above the maximum, the slider shows 100 %.
+
 ## Connection troubleshooting
 
 Enter the **soundbar's** IP address, not the IP address of Home Assistant or your

@@ -17,7 +17,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN
+from .const import CONF_MAX_VOLUME, DEFAULT_MAX_VOLUME, DOMAIN
 from .soundbar import AsyncSoundbar, SoundbarApiError
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,7 +95,15 @@ class SoundbarLocalEntity(CoordinatorEntity, MediaPlayerEntity):
         await self._soundbar.power_off()
         await self.coordinator.async_request_refresh()
 
+    @property
+    def _max_volume(self) -> int:
+        """Soundbar volume that corresponds to 100 % on the HA volume slider."""
+        return int(self._entry.options.get(CONF_MAX_VOLUME, DEFAULT_MAX_VOLUME))
+
     async def async_volume_up(self) -> None:
+        volume = self.coordinator.data.get("volume")
+        if volume is not None and volume >= self._max_volume:
+            return
         await self._soundbar.volume_up()
         await self._async_refresh_field("volume", self._soundbar.volume)
 
@@ -104,7 +112,8 @@ class SoundbarLocalEntity(CoordinatorEntity, MediaPlayerEntity):
         await self._async_refresh_field("volume", self._soundbar.volume)
 
     async def async_set_volume_level(self, volume: float) -> None:
-        level = round(volume * 100)
+        # The slider (0.0–1.0) is scaled to 0–max_volume on the soundbar
+        level = min(round(volume * self._max_volume), self._max_volume)
         await self._soundbar.set_volume(level)
         await self._async_refresh_field("volume", self._soundbar.volume)
 
@@ -140,7 +149,9 @@ class SoundbarLocalEntity(CoordinatorEntity, MediaPlayerEntity):
     @property
     def volume_level(self):
         volume = self.coordinator.data.get("volume")
-        return volume / 100 if volume is not None else None
+        if volume is None:
+            return None
+        return min(volume / self._max_volume, 1.0)
 
     @property
     def is_volume_muted(self):
