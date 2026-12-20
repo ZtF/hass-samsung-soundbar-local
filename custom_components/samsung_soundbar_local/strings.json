@@ -13,5 +13,16 @@
     "error": {
       "cannot_connect": "Cannot reach the soundbar's local API. Check its IP address, network connection, and IP control setting."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Soundbar options",
+        "description": "Limit the volume. The soundbar volume you set here is shown as 100 % on the Home Assistant volume slider, and the slider and volume up button will not go above it.",
+        "data": {
+          "max_volume": "Maximum volume (1–100)"
+        }
+      }
+    }
   }
 }

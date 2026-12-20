@@ -43,14 +43,19 @@ async def timeout(seconds):
 async_timeout.timeout = timeout
 vol = module("voluptuous")
 vol.Schema = lambda schema: schema
-vol.Required = lambda key: key
+vol.Required = lambda key, default=None: key
 vol.Optional = lambda key, default=None: key
+vol.All = lambda *validators: validators
+vol.Coerce = lambda kind: kind
+vol.Range = lambda **kwargs: kwargs
 
 package = module("test_soundbar_component")
 package.__path__ = [str(COMPONENT)]
 const = module("test_soundbar_component.const")
 const.DOMAIN = "soundbar_local"
 const.CONF_VERIFY_SSL = "verify_ssl"
+const.CONF_MAX_VOLUME = "max_volume"
+const.DEFAULT_MAX_VOLUME = 100
 soundbar_module = load("test_soundbar_component.soundbar", "soundbar.py")
 
 homeassistant = module("homeassistant")
@@ -94,6 +99,9 @@ class ConfigFlow:
 
 
 config_entries.ConfigFlow = ConfigFlow
+config_entries.OptionsFlow = type(
+    "OptionsFlow", (), {"async_create_entry": ConfigFlow.async_create_entry, "async_show_form": ConfigFlow.async_show_form}
+)
 config_entries.ConfigEntry = type("ConfigEntry", (), {})
 ha_const = module("homeassistant.const")
 ha_const.CONF_HOST = "host"
@@ -148,6 +156,7 @@ class MediaPlayerFeedbackTests(unittest.IsolatedAsyncioTestCase):
         self.player._soundbar = Mock()
         self.player.coordinator = Mock(data={"power": "powerOn", "volume": 20, "mute": False})
         self.player.coordinator.async_request_refresh = AsyncMock()
+        self.player._entry = Mock(options={})
 
     async def test_volume_readback_updates_only_changed_field(self):
         self.player._soundbar.volume_up = AsyncMock()
@@ -182,6 +191,40 @@ class MediaPlayerFeedbackTests(unittest.IsolatedAsyncioTestCase):
         self.player.coordinator.async_set_updated_data.assert_not_called()
 
 
+class MaxVolumeTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.player = object.__new__(media_player_module.SoundbarLocalEntity)
+        self.player._soundbar = Mock()
+        self.player._soundbar.set_volume = AsyncMock()
+        self.player._soundbar.volume_up = AsyncMock()
+        self.player._soundbar.volume = AsyncMock(return_value=10)
+        self.player.coordinator = Mock(data={"power": "powerOn", "volume": 10, "mute": False})
+        self.player.coordinator.async_request_refresh = AsyncMock()
+        self.player._entry = Mock(options={"max_volume": 20})
+
+    async def test_slider_is_scaled_to_max_volume(self):
+        await self.player.async_set_volume_level(1.0)
+        self.player._soundbar.set_volume.assert_awaited_once_with(20)
+
+        self.player._soundbar.set_volume.reset_mock()
+        await self.player.async_set_volume_level(0.5)
+        self.player._soundbar.set_volume.assert_awaited_once_with(10)
+
+    def test_volume_level_is_relative_to_max_volume(self):
+        self.assertEqual(self.player.volume_level, 0.5)
+        self.player.coordinator.data["volume"] = 35
+        self.assertEqual(self.player.volume_level, 1.0)
+
+    async def test_volume_up_stops_at_max_volume(self):
+        self.player.coordinator.data["volume"] = 20
+        await self.player.async_volume_up()
+        self.player._soundbar.volume_up.assert_not_awaited()
+
+    def test_default_keeps_full_range(self):
+        self.player._entry = Mock(options={})
+        self.assertEqual(self.player.volume_level, 0.1)
+
+
 class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_reachable_host_creates_entry(self):
         flow = config_flow_module.SoundbarLocalConfigFlow()
@@ -206,6 +249,15 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result["errors"], {"base": "cannot_connect"})
 
+
+
+class OptionsFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_options_form_and_save(self):
+        flow = config_flow_module.SoundbarLocalConfigFlow.async_get_options_flow(Mock(options={}))
+        form = await flow.async_step_init()
+        self.assertEqual(form["step_id"], "init")
+        result = await flow.async_step_init({"max_volume": 25})
+        self.assertEqual(result["data"], {"max_volume": 25})
 
 
 class FakeResponse:
@@ -395,6 +447,7 @@ class MediaPlayerAbsoluteControlTests(unittest.IsolatedAsyncioTestCase):
         self.player._soundbar = Mock()
         self.player.coordinator = Mock(data={"power": "powerOn", "volume": 20, "mute": None})
         self.player.coordinator.async_request_refresh = AsyncMock()
+        self.player._entry = Mock(options={})
 
     async def test_set_volume_level_rounds_to_29(self):
         self.player._soundbar.set_volume = AsyncMock()
