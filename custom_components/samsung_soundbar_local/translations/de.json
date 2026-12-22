@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit einer Samsung-Soundbar verbinden",
+        "description": "Gib die IP-Adresse der Soundbar ein. Aktiviere die IP-Steuerung in SmartThings, falls dein Modell sie unterstützt.",
+        "data": {
+          "host": "IP-Adresse der Soundbar",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die lokale API der Soundbar ist nicht erreichbar. Prüfe IP-Adresse, Netzwerkverbindung und die Einstellung für die IP-Steuerung."
+    }
+  }
+}
